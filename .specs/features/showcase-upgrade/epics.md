@@ -1,6 +1,6 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E0, E1 and E2 done.** Next: E3. Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0–E3 done.** Next: E4. Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -136,9 +136,27 @@ review.
   level, rounded down.
 
 **Acceptance**
-- [ ] `./gradlew test` green with Docker running; `./gradlew unitTest` green without
-- [ ] A broken migration fails the migration test (checked by hand, reverted)
-- [ ] Coverage recorded; gate set
+- [x] `./gradlew test` green with Docker running; `./gradlew unitTest` green without
+- [x] A broken migration fails the migration test (checked by hand, reverted)
+- [x] Coverage recorded; gate set
+
+**Notes (2026-12-02)**
+- Testcontainers pinned to 1.21.4: Boot 3.3's 1.19.8 speaks Docker API 1.32 and Docker
+  Engine 29 rejects anything below 1.40 ("client version 1.32 is too old").
+- One shared `postgres:16-alpine` container (`PostgresIntegrationTest`, `@Tag("integration")`).
+  Tests: `RepositoryTest` (ported), `MigrationTest` (all migrations on an empty schema; V3
+  backfill on existing rows), `TournamentFlowTest` (create → simulate R32 → advance → R16
+  bracket, over HTTP with MockMvc).
+- Shared container means committed data persists across test classes: repository search
+  assertions are scoped to the test's own clubs.
+- "Without Docker": `unitTest` never initialises Testcontainers (no Testcontainers/Docker
+  in its results). Not checked by stopping Docker Desktop. Note `DOCKER_HOST` doesn't
+  simulate "no Docker" on this machine: Testcontainers cached the named-pipe strategy in
+  `~/.testcontainers.properties`.
+- Coverage (JaCoCo, line): **66.2%** total; engine/seed/random 99–100%, service 46.8%,
+  controller 19.6% (transfer, player and stats endpoints untested). Gate: LINE ≥ 0.66
+  (`./gradlew check`), shown failing at 0.67. **Below the 70% F6 target**: E4's web tests
+  add some; closing the rest needs transfer/stats tests.
 
 ---
 

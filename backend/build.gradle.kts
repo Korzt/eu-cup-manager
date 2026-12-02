@@ -1,5 +1,6 @@
 plugins {
     java
+    jacoco
     id("org.springframework.boot") version "3.3.2"
     id("io.spring.dependency-management") version "1.1.6"
 }
@@ -16,6 +17,9 @@ java {
 repositories {
     mavenCentral()
 }
+
+// Boot 3.3 pins Testcontainers 1.19, which speaks Docker API 1.32; Docker Engine 29 needs >= 1.40
+extra["testcontainers.version"] = "1.21.4"
 
 dependencies {
     // Spring Boot
@@ -35,20 +39,59 @@ dependencies {
 
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:postgresql")
     testImplementation("org.testcontainers:junit-jupiter")
-    testRuntimeOnly("com.h2database:h2")
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
 }
 
+// ./gradlew test       unit + integration (integration needs Docker: Testcontainers Postgres)
+// ./gradlew unitTest   unit only, no Docker
 // Calibration (Monte Carlo, ~30k matches) runs on its own: ./gradlew calibrationTest
 tasks.test {
     useJUnitPlatform {
         excludeTags("calibration")
     }
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+val unitTest by tasks.registering(Test::class) {
+    description = "Unit tests only: no Docker needed"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform {
+        excludeTags("calibration", "integration")
+    }
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    violationRules {
+        rule {
+            limit {
+                // Line coverage, gated at the measured level rounded down (spec §4.4).
+                // Measured 2026-12-02: 66.2%. Target is 70% (F6); raise this as tests are added.
+                counter = "LINE"
+                minimum = "0.66".toBigDecimal()
+            }
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(tasks.jacocoTestCoverageVerification)
 }
 
 val calibrationTest by tasks.registering(Test::class) {

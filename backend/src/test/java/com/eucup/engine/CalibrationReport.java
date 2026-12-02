@@ -131,11 +131,11 @@ final class CalibrationReport {
         for (int pct = 0; pct <= 100; pct += 25) {
             double y = bottom - pct / 100.0 * PLOT_HEIGHT;
             svg.append(line(LEFT_X, y, LEFT_X + LEFT_WIDTH, y));
-            svg.append(String.format(Locale.ROOT, "<text x=\"%d\" y=\"%.1f\" text-anchor=\"end\" class=\"muted\">%d%%</text>%n", LEFT_X - 8, y + 4, pct));
+            svg.append(String.format(Locale.ROOT, "<text x=\"%d\" y=\"%.1f\" text-anchor=\"end\" class=\"muted\">%d%%</text>\n", LEFT_X - 8, y + 4, pct));
         }
         for (int gap = (minGap / 10) * 10; gap <= maxGap; gap += 10) {
             double x = gapX(gap, minGap, maxGap);
-            svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\" class=\"muted\">%s</text>%n",
+            svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\" class=\"muted\">%s</text>\n",
                     x, bottom + 18, gap > 0 ? "+" + gap : String.valueOf(gap)));
         }
         svg.append(text(LEFT_X + LEFT_WIDTH / 2, bottom + 38, "muted\" text-anchor=\"middle",
@@ -151,14 +151,14 @@ final class CalibrationReport {
         }
         svg.append("<path class=\"line\" d=\"").append(path.toString().trim()).append("\"/>\n");
         byGap.forEach((gap, rate) -> svg.append(String.format(Locale.ROOT,
-                "<circle class=\"dot\" cx=\"%.1f\" cy=\"%.1f\" r=\"4\"/>%n", gapX(gap, minGap, maxGap), rateY(rate))));
+                "<circle class=\"dot\" cx=\"%.1f\" cy=\"%.1f\" r=\"4\"/>\n", gapX(gap, minGap, maxGap), rateY(rate))));
 
         // Label the two ends and the even match only
         for (int gap : new int[]{minGap, 0, maxGap}) {
             Double rate = byGap.get(gap);
             if (rate == null) continue;
             String anchor = gap == minGap ? "start" : gap == maxGap ? "end" : "middle";
-            svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"%s\" class=\"value\">%.0f%%</text>%n",
+            svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"%s\" class=\"value\">%.0f%%</text>\n",
                     gapX(gap, minGap, maxGap), rateY(rate) - 12, anchor, rate * 100));
         }
     }
@@ -175,7 +175,7 @@ final class CalibrationReport {
         for (double share = 0; share <= top + 1e-9; share += top / 2) {
             double y = bottom - share / top * PLOT_HEIGHT;
             svg.append(line(RIGHT_X, y, RIGHT_X + RIGHT_WIDTH, y));
-            svg.append(String.format(Locale.ROOT, "<text x=\"%d\" y=\"%.1f\" text-anchor=\"end\" class=\"muted\">%.0f%%</text>%n",
+            svg.append(String.format(Locale.ROOT, "<text x=\"%d\" y=\"%.1f\" text-anchor=\"end\" class=\"muted\">%.0f%%</text>\n",
                     RIGHT_X - 8, y + 4, share * 100));
         }
 
@@ -185,9 +185,9 @@ final class CalibrationReport {
             double cx = RIGHT_X + slot * (g + 0.5);
             double h = share / top * PLOT_HEIGHT;
             if (h > 0) svg.append(bar(cx - barWidth / 2, bottom - h, barWidth, h));
-            svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\" class=\"muted\">%d</text>%n", cx, bottom + 18, g));
+            svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\" class=\"muted\">%d</text>\n", cx, bottom + 18, g));
             if (g == mode) {
-                svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" class=\"value\">%.0f%%</text>%n",
+                svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" class=\"value\">%.0f%%</text>\n",
                         cx, bottom - h - 8, share * 100));
             }
         }
@@ -206,15 +206,15 @@ final class CalibrationReport {
     private static String bar(double x, double y, double w, double h) {
         double r = Math.min(4, Math.min(w / 2, h));
         return String.format(Locale.ROOT,
-                "<path class=\"bar\" d=\"M%.1f %.1f V%.1f Q%.1f %.1f %.1f %.1f H%.1f Q%.1f %.1f %.1f %.1f V%.1f Z\"/>%n",
+                "<path class=\"bar\" d=\"M%.1f %.1f V%.1f Q%.1f %.1f %.1f %.1f H%.1f Q%.1f %.1f %.1f %.1f V%.1f Z\"/>\n",
                 x, y + h, y + r, x, y, x + r, y, x + w - r, x + w, y, x + w, y + r, y + h);
     }
 
     private static String line(double x1, double y1, double x2, double y2) {
-        return String.format(Locale.ROOT, "<line class=\"grid\" x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\"/>%n", x1, y1, x2, y2);
+        return String.format(Locale.ROOT, "<line class=\"grid\" x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\"/>\n", x1, y1, x2, y2);
     }
 
     private static String text(double x, double y, String cls, String content) {
-        return String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%.1f\" class=\"%s\">%s</text>%n", x, y, cls, content);
+        return String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%.1f\" class=\"%s\">%s</text>\n", x, y, cls, content);
     }
 }

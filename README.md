@@ -43,8 +43,11 @@ cd frontend && npm install && npm run dev
 # Run frontend tests
 cd frontend && npm test
 
-# Run backend tests
+# Backend tests: unit + integration (integration needs Docker for Testcontainers)
 cd backend && ./gradlew test
+
+# Backend unit tests only (no Docker)
+cd backend && ./gradlew unitTest
 ```
 
 ## Stack
@@ -146,13 +149,16 @@ cd frontend && npm test
 # - Team selection index mapping
 
 # Backend (Gradle; the Docker image build skips tests)
-cd backend && ./gradlew test
+cd backend && ./gradlew test             # unit + integration on PostgreSQL 16 (Testcontainers)
+cd backend && ./gradlew unitTest         # no Docker needed
+cd backend && ./gradlew calibrationTest  # Monte Carlo calibration of the match engine
+# Coverage: backend/build/reports/jacoco/test/html; ./gradlew check enforces the line gate
 
 # Coverage areas:
 # - Match engine: always produces winner, stat-based outcomes
 # - Player generator: position-appropriate stats
 # - Team generator: 32 teams, deterministic order
-# - Repository: Spring Data query resolution
+# - Repository: queries on PostgreSQL, Flyway migrations, full tournament flow over HTTP
 ```
 
 ## Spec-Driven Development
