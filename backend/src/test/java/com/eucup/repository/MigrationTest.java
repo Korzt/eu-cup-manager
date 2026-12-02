@@ -41,8 +41,11 @@ class MigrationTest extends PostgresIntegrationTest {
         MigrationInfo[] applied = Arrays.stream(flyway.info().applied())
                 .filter(m -> m.getVersion() != null)
                 .toArray(MigrationInfo[]::new);
+        // V1..Vn, every one applied, no gaps
         List<String> versions = Arrays.stream(applied).map(m -> m.getVersion().getVersion()).toList();
-        assertEquals(List.of("1", "2", "3"), versions);
+        List<String> expected = java.util.stream.IntStream.rangeClosed(1, versions.size()).mapToObj(String::valueOf).toList();
+        assertEquals(expected, versions);
+        assertTrue(versions.size() >= 4, "expected at least V1..V4, got " + versions);
         assertTrue(Arrays.stream(applied).allMatch(m -> m.getState() == MigrationState.SUCCESS));
         assertEquals(0, flyway.info().pending().length);
         assertTrue(flyway.validateWithResult().validationSuccessful);

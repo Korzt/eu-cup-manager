@@ -5,6 +5,8 @@ import com.eucup.model.enums.TournamentRound;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "matches")
 @Getter
@@ -43,6 +45,10 @@ public class Match {
 
     @Column(name = "has_extra_time")
     private boolean hasExtraTime;
+
+    /** When the match was kicked off; its live stream is timed from here. Null for instant simulations. */
+    @Column(name = "kicked_off_at")
+    private Instant kickedOffAt;
 
     @Column(name = "has_penalties")
     private boolean hasPenalties;

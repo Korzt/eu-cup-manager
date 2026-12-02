@@ -26,6 +26,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
     // Database
@@ -42,6 +43,11 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:postgresql")
     testImplementation("org.testcontainers:junit-jupiter")
+}
+
+// Local runs use the dev profile (localhost Postgres from `docker compose up db`)
+tasks.bootRun {
+    systemProperty("spring.profiles.active", System.getProperty("spring.profiles.active") ?: "dev")
 }
 
 tasks.withType<Test> {
@@ -82,9 +88,9 @@ tasks.jacocoTestCoverageVerification {
         rule {
             limit {
                 // Line coverage, gated at the measured level rounded down (spec §4.4).
-                // Measured 2026-12-02: 66.2%. Target is 70% (F6); raise this as tests are added.
+                // Measured 2026-12-02: 73.8% after E4 (66.2% after E3). Target 70% (F6) met.
                 counter = "LINE"
-                minimum = "0.66".toBigDecimal()
+                minimum = "0.73".toBigDecimal()
             }
         }
     }

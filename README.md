@@ -129,8 +129,9 @@ Players have position-appropriate attributes:
 | GET | `/api/clubs/{id}/squad` | Get club's players |
 | PUT | `/api/clubs/{id}/starting-xi` | Set starting lineup |
 | PUT | `/api/clubs/{id}/formation` | Change formation |
-| GET | `/api/matches/{id}/live` | **SSE** — stream match events |
-| POST | `/api/matches/{id}/simulate` | Simulate instantly (AI) |
+| POST | `/api/matches/{id}/kickoff` | Play the match once (idempotent: a played match returns its result) |
+| GET | `/api/matches/{id}/live` | **SSE**: watch a kicked-off match, timed from kick-off; resumes from `Last-Event-ID` |
+| POST | `/api/matches/{id}/simulate` | Simulate instantly (AI; idempotent) |
 | POST | `/api/matches/simulate-remaining` | Sim all AI matches |
 | GET | `/api/transfers/market` | Browse available players |
 | POST | `/api/transfers` | Purchase a player |

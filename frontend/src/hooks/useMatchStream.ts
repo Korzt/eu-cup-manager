@@ -1,39 +1,34 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { MatchEvent } from '@/types';
+import { api } from '@/api/client';
+import { StreamStatus, watchMatch } from '@/lib/matchStream';
 
 interface UseMatchStreamReturn {
   events: MatchEvent[];
-  status: 'idle' | 'connecting' | 'live' | 'finished' | 'error';
+  status: StreamStatus;
   start: () => void;
 }
 
 export function useMatchStream(matchId: number | null): UseMatchStreamReturn {
   const [events, setEvents] = useState<MatchEvent[]>([]);
-  const [status, setStatus] = useState<'idle' | 'connecting' | 'live' | 'finished' | 'error'>('idle');
+  const [status, setStatus] = useState<StreamStatus>('idle');
+  const stop = useRef<(() => void) | null>(null);
 
   const start = useCallback(() => {
     if (!matchId) return;
+    stop.current?.();
     setEvents([]);
-    setStatus('connecting');
-
-    const source = new EventSource(`/api/matches/${matchId}/live`);
-
-    source.addEventListener('match-event', (e) => {
-      const event: MatchEvent = JSON.parse(e.data);
-      setEvents(prev => [...prev, event]);
-      setStatus('live');
+    stop.current = watchMatch({
+      matchId,
+      kickoff: api.kickoff,
+      openSource: (url) => new EventSource(url),
+      onEvent: (event) => setEvents(prev => [...prev, event]),
+      onStatus: setStatus,
     });
-
-    source.addEventListener('match-end', () => {
-      setStatus('finished');
-      source.close();
-    });
-
-    source.onerror = () => {
-      setStatus('error');
-      source.close();
-    };
   }, [matchId]);
+
+  // Stop watching when leaving the page
+  useEffect(() => () => stop.current?.(), []);
 
   return { events, status, start };
 }

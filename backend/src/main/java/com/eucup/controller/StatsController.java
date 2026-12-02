@@ -32,7 +32,7 @@ public class StatsController {
         // Get all events for these matches
         List<MatchEvent> allEvents = new ArrayList<>();
         for (Long matchId : matchIds) {
-            allEvents.addAll(matchEventRepository.findByMatchIdOrderByMinuteAsc(matchId));
+            allEvents.addAll(matchEventRepository.findByMatchIdOrderByIdAsc(matchId));
         }
 
         // Top scorers

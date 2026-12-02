@@ -1,6 +1,6 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E0–E3 done.** Next: E4. Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0–E4 done.** Next: E5. Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -174,9 +174,35 @@ review.
 - E4.6 nginx template with `BACKEND_URL`; Compose updated.
 
 **Acceptance**
-- [ ] No GET endpoint writes to the database
-- [ ] Readiness goes down when Postgres is stopped (Compose, by hand)
-- [ ] `docker compose up` works end to end after the changes; frontend tests pass
+- [x] No GET endpoint writes to the database
+- [x] Readiness goes down when Postgres is stopped (Compose, by hand)
+- [x] `docker compose up` works end to end after the changes; frontend tests pass
+
+**Notes (2026-12-02)**
+- Live match: `POST /kickoff` locks the row (`SELECT … FOR UPDATE`), simulates once, stores
+  `kicked_off_at` (V4). `GET /live` (`MatchStreamService`) streams stored events timed from
+  kick-off; SSE ids + `Last-Event-ID` resume without duplicates; 409 before kickoff. One
+  small scheduler pool, one chained task per stream (no thread per stream); cap
+  `eucup.stream.max-concurrent` → 503. `simulateInstant` made idempotent too.
+- `LiveMatchTest` (real port, 2 s matches): kickoff idempotent, watching twice identical and
+  writes nothing, reconnect resumes every event exactly once, timing, 503 cap, probes,
+  only health exposed. Found and fixed: `kickedOffAt` returned with nanoseconds but stored
+  as microseconds.
+- Frontend: `watchMatch` (`src/lib/matchStream.ts`) kicks off then watches; no longer closes
+  on error, so EventSource reconnects with `Last-Event-ID`; status `reconnecting`. 6 Vitest
+  tests with a fake EventSource. Events now ordered by id (minute order put full-time
+  before a shootout).
+- Graceful shutdown (Compose, stream open): stream service closes streams first
+  (`SmartLifecycle`, phase above the web server's), then "Graceful shutdown complete";
+  stop took < 1 s; client stream ended cleanly.
+- Readiness (Compose): db stopped → readiness 503 DOWN, liveness 200; db back → UP.
+- Config: no datasource defaults outside the `dev` profile (Compose and `bootRun` set it).
+  Without config the image fails at startup: "Failed to configure a DataSource: 'url'
+  attribute is not specified".
+- nginx: `nginx/default.conf.template`, `BACKEND_URL` (image default
+  `http://backend:8080`), `proxy_read_timeout 300s` for SSE. Backend Docker health check on
+  `/actuator/health/liveness`; Compose frontend waits for a healthy backend.
+- Coverage 66.2% → **73.8%** line; gate raised to 0.73 (F6 70% met).
 
 ---
 
