@@ -1,7 +1,6 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E1 done; E0 waiting on tool installs
-(kind, Helm, kubeconform).** Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0 and E1 done.** Next: E2/E3. Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -51,8 +50,12 @@ review.
 **Acceptance**
 - [x] Open questions answered in the spec
 - [x] gitleaks clean (2026-12-02, `zricethezav/gitleaks:latest`, 7 commits, no leaks)
-- [ ] kind cluster starts and stops locally (kind, Helm, kubeconform not installed yet;
-      kubectl comes with Docker Desktop)
+- [x] kind cluster starts and stops locally (2026-12-02; versions in `deploy/TOOLS.md`)
+
+**Notes (2026-12-02)**
+- kind 0.33.0 defaults to Kubernetes v1.37.0, so kubectl is pinned to 1.37.0. Docker
+  Desktop's kubectl (1.36.1) comes first on the Windows PATH; the E6 scripts take
+  `KUBECTL` and check the version.
 
 ---
 
