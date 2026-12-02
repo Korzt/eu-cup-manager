@@ -29,3 +29,6 @@ pgdata/
 # Env
 .env
 .env.*
+
+# Script output (kind debug dumps)
+/build/

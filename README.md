@@ -28,6 +28,25 @@ open http://localhost:3000
 
 That's it. Pick a team, play matches, win the cup.
 
+## Kubernetes (kind)
+
+The same app on a local single-node kind cluster, deployed with the Helm chart in
+`deploy/helm/eucup/`. Needs Docker, kind, kubectl and Helm (versions in
+[`deploy/TOOLS.md`](deploy/TOOLS.md)); the scripts are bash (Git Bash or WSL on Windows).
+
+```bash
+scripts/kind-up.sh                         # cluster, images, helm upgrade --install, helm test
+scripts/smoke.sh http://localhost:3000     # end to end through nginx, live stream included
+scripts/rollout-check.sh http://localhost:3000  # roll the backend mid-match; stream resumes
+scripts/chart-check.sh                     # helm lint, kubeconform, values schema
+scripts/kind-down.sh                       # delete the cluster
+```
+
+`kind-up.sh` passes extra arguments to Helm, e.g. a short match for a quick smoke run:
+`scripts/kind-up.sh --set backend.config.matchDuration=15s`. Running it again upgrades the
+release. When a script fails it prints and saves a debug dump (pods, events, descriptions,
+logs) under `build/kind-debug/`. Compose and kind both use port 3000: run one at a time.
+
 ## Development
 
 ```bash

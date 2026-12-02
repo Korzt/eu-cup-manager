@@ -1,6 +1,6 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E0–E5 done.** Next: E6. Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0–E6 done.** Next: E8 (README and records), then E7 (CI, later). Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -255,10 +255,32 @@ review.
   unchanged.
 
 **Acceptance**
-- [ ] From a clean clone: `kind-up.sh && smoke.sh http://localhost:3000` green
-- [ ] Smoke fails clearly when a step breaks (e.g. stop the backend), with the debug dump
-- [ ] Rolling-update check green
-- [ ] Second `kind-up.sh` run is an upgrade, not an error
+- [x] From a clean clone: `kind-up.sh && smoke.sh http://localhost:3000` green
+- [x] Smoke fails clearly when a step breaks (e.g. stop the backend), with the debug dump
+- [x] Rolling-update check green
+- [x] Second `kind-up.sh` run is an upgrade, not an error
+
+**Notes (2026-12-02)**
+- Clean clone (scratch clone + uncommitted E6 files, committed there only):
+  `kind-up.sh --set backend.config.matchDuration=15s && smoke.sh` green in 218 s, image
+  builds included. In the working repo, smoke at the default 60 s match: first event after
+  1 s, 27 events over 60 s, match-end score = stored, stream = stored events.
+- Second `kind-up.sh`: revision 2 in 14 s, `helm test` green.
+- Backend scaled to 0: smoke fails at health with "HTTP 502 (want 200)" and the nginx page;
+  dump (helm status, pods, events; descriptions and logs in `build/kind-debug/`).
+- `rollout-check.sh`: stream dropped after event 7 when the old pod shut down, reconnected
+  with `Last-Event-ID: 7`, events 8–25 from the new pod; 26 events exactly once, score
+  unchanged. Refuses a match shorter than 45 s (it would end before the rollout).
+- Added to the chart: backend `preStop` sleep (5 s, native `sleep` action). Without it, a
+  browser reconnecting while the old pod is still in the Service's endpoints can get a 503,
+  which EventSource treats as final.
+- Windows (Git Bash) fixes in the scripts: `MSYS_NO_PATHCONV=1` (so `/actuator/...` args
+  aren't rewritten) means Windows binaries need `D:/...` paths, so `pwd -W` for the repo
+  root and temp directories. Also fixed a smoke-script bug: an HTTP helper run in `$(...)`
+  lost the status it set.
+- No ingress in v1: the frontend NodePort 30080 is mapped to `127.0.0.1:3000`
+  (`deploy/kind/cluster.yaml`). Readiness is checked by `helm test` (through the backend
+  Service); `smoke.sh` checks `/api/health` through nginx, since only `/api/` is proxied.
 
 ---
 

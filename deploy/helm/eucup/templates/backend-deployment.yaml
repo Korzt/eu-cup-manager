@@ -78,6 +78,13 @@ spec:
                 secretKeyRef:
                   name: {{ include "eucup.db.secretName" . }}
                   key: {{ include "eucup.db.secretKey" . }}
+          lifecycle:
+            # Leave the Service before shutting down: endpoint removal is asynchronous, and a
+            # browser reconnecting its match stream to a pod that is already closing would get
+            # a 503, which EventSource treats as final. Within terminationGracePeriodSeconds.
+            preStop:
+              sleep:
+                seconds: {{ .Values.backend.preStopSleepSeconds }}
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
