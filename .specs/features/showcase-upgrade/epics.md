@@ -1,0 +1,222 @@
+# Showcase upgrade: epics
+
+Source: [spec.md](spec.md). Status 2026-12-02: **E1 done; E0 waiting on tool installs
+(kind, Helm, kubeconform).** Open questions 1–5 answered (personal project; Helm/K8s not
+new; recommendations accepted for 3–5).
+
+Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
+review.
+
+## Review notes on the spec
+
+0. **The quick start is probably broken on a clean clone** (missing `gradle-wrapper.jar`,
+   ignored by `*.jar`). E1.0 fixes it before anything else; confirm with a fresh clone.
+1. **Test integrity first.** Today a failing backend test can't fail anything
+   (`|| true` in the Dockerfile). Every later "shown failing" claim depends on E1.
+2. **The live-stream fix is a Kubernetes blocker, not a refactor.** While `GET /live`
+   simulates, any reconnect (rolling update, pod restart, `EventSource` retry) replays a
+   different match. E4.3 before E6.5.
+3. **Seeding before calibration.** The calibration test is only deterministic once the
+   engine takes an injected `RandomGenerator` (E2.1).
+4. **Testcontainers moves tests out of `docker build`.** No Docker inside the build, so the
+   image build skips tests and Gradle/CI owns them. This is a deliberate change of where
+   the gate lives; say so in the README.
+5. **CI is later by decision**, so every check is a script first. E7 then only wires
+   scripts to runners; nothing is designed twice.
+
+## Test strategy
+
+| Layer | Tool | What it covers | Epic |
+|---|---|---|---|
+| Unit | JUnit 5, seeded `RandomGenerator` | Engine invariants over fixed seeds, golden match, card rules, generators | E2 |
+| Statistical | JUnit `@Tag("calibration")` | 10k-match bands per pairing | E2 |
+| Integration | Testcontainers Postgres | Repositories, Flyway migrations, tournament flow | E3 |
+| Web | `@SpringBootTest` / MockMvc | Kickoff idempotent, `/live` never re-simulates, probes | E4 |
+| Frontend | Vitest | Existing 26, plus kickoff/stream change | E4 |
+| Chart | `helm lint`, kubeconform, schema, `helm test` | Templates valid; bad values rejected; in-cluster health | E5 |
+| Deploy | `kind-up.sh` + `smoke.sh` | Running app end to end through nginx, SSE included | E6 |
+| Resilience | `rollout-check.sh` | Stream survives a backend rollout; score unchanged | E6 |
+
+---
+
+## E0. Checks (spec §1)
+
+**Stories**
+- E0.1 Answer Open question 1 (origin).
+- E0.2 gitleaks over full history (Docker image); record the result.
+- E0.3 Pick tool versions (kind, node image, kubectl, Helm, kubeconform); `deploy/TOOLS.md`.
+- E0.4 `kind create cluster` / `kubectl get nodes` / `kind delete cluster` on this machine.
+- E0.5 Decide Open questions 2–5 or accept the recommendations.
+
+**Acceptance**
+- [x] Open questions answered in the spec
+- [x] gitleaks clean (2026-12-02, `zricethezav/gitleaks:latest`, 7 commits, no leaks)
+- [ ] kind cluster starts and stops locally (kind, Helm, kubeconform not installed yet;
+      kubectl comes with Docker Desktop)
+
+---
+
+## E1. Hygiene and test integrity (spec §2)
+
+**Stories**
+- E1.0 Gradle wrapper (spec §2.0): un-ignore and regenerate `gradle-wrapper.jar`; confirm
+  `docker compose up --build` from a fresh clone failed before and works after.
+- E1.1 Backend Dockerfile: remove both `|| true`; `bootJar -x test`; non-root user;
+  `HEALTHCHECK`.
+- E1.2 Frontend Dockerfile: `nginx-unprivileged`; `HEALTHCHECK`.
+- E1.3 `devtools` → `developmentOnly`; `LICENSE` (MIT); delete `commit.sh`; `.gitignore`.
+- E1.4 README: correct the testing section (tests run in Gradle, not the image build).
+
+**Acceptance**
+- [x] Breaking an engine assertion makes `./gradlew test` fail (checked by hand, reverted)
+- [x] `docker compose up --build` still works; both containers non-root and healthy
+- [x] `devtools` absent from the boot jar
+
+**Notes (2026-12-02)**
+- Fresh clone confirmed broken before the fix, for **two** reasons: the missing wrapper jar,
+  and `gradlew` checked out with CRLF on Windows (`core.autocrlf=true`, no
+  `.gitattributes`), so `./gradlew: not found`. Fixed with the regenerated wrapper (Gradle
+  8.9, via the `gradle:8.9-jdk21` image) and a `.gitattributes` pinning `gradlew`/`*.sh`
+  to LF.
+- Health checks use `127.0.0.1`, not `localhost`: busybox `wget` tries `::1` first and
+  nginx listens on IPv4 only.
+- Frontend listens on 8080 in the container; Compose maps `3000:8080`.
+- Backend health check still uses `/api/health`; switches to Actuator in E4.1.
+
+---
+
+## E2. Stochastic testing (spec §3)
+
+**Stories**
+- E2.1 `RandomGenerator` injected into `MatchEngine`, `PlayerGenerator`, `TeamGenerator`;
+  Spring bean from `eucup.random.seed`.
+- E2.2 Flyway `V3`: `tournament.seed`; tournament creation stores it; replay from seed.
+- E2.3 Rewrite `MatchEngineTest`: invariants over a fixed seed list; one golden match.
+- E2.4 Card rules: per-player yellows, second yellow → red, straight red; tests.
+- E2.5 `MatchEngineCalibrationTest` (`@Tag("calibration")`, `calibrationTest` task) with
+  banded assertions and the bound written next to each band.
+- E2.6 Calibration CSV → `docs/calibration.svg` script; staleness test.
+- E2.7 If the engine misses the bands: tune it (Open question 3), record before/after.
+
+**Acceptance**
+- [ ] Same seed → identical events and score
+- [ ] No unit test can fail by chance (all seeded)
+- [ ] `./gradlew calibrationTest` green; bands and bounds documented
+- [ ] Chart in `docs/` matches the CSV
+
+---
+
+## E3. Real-database tests (spec §4)
+
+**Stories**
+- E3.1 Testcontainers Postgres 16 base class; Flyway on; `ddl-auto: validate`; remove H2.
+- E3.2 Port `RepositoryTest`; add a migration test (all migrations apply to an empty DB).
+- E3.3 Integration test: create tournament → advance with instant sims → bracket.
+- E3.4 Gradle: `unitTest` (no Docker) and `test` (all); JaCoCo report; gate at the measured
+  level, rounded down.
+
+**Acceptance**
+- [ ] `./gradlew test` green with Docker running; `./gradlew unitTest` green without
+- [ ] A broken migration fails the migration test (checked by hand, reverted)
+- [ ] Coverage recorded; gate set
+
+---
+
+## E4. Ready for Kubernetes (spec §5)
+
+**Stories**
+- E4.1 Actuator; `liveness` / `readiness` groups (readiness checks the DB); expose only health.
+- E4.2 Graceful shutdown; SSE streams closed cleanly.
+- E4.3 `POST /api/matches/{id}/kickoff` (idempotent); `GET /live` streams stored events timed
+  from the match start; frontend calls kickoff then opens the stream. Tests: kickoff twice
+  → same result; two `GET /live` → score unchanged; reconnect mid-match resumes.
+- E4.4 Bounded stream executor (configurable).
+- E4.5 Config by environment; no dev password default outside the `dev` profile (Compose
+  sets the profile).
+- E4.6 nginx template with `BACKEND_URL`; Compose updated.
+
+**Acceptance**
+- [ ] No GET endpoint writes to the database
+- [ ] Readiness goes down when Postgres is stopped (Compose, by hand)
+- [ ] `docker compose up` works end to end after the changes; frontend tests pass
+
+---
+
+## E5. Helm chart (spec §6)
+
+**Stories**
+- E5.1 Chart skeleton `deploy/helm/eucup/` (Chart.yaml, helpers, labels, NOTES.txt).
+- E5.2 Backend and frontend Deployments + Services; probes; resources; securityContext.
+- E5.3 Postgres StatefulSet + headless Service + PVC; generated Secret kept across upgrades;
+  `externalDatabase` option.
+- E5.4 ConfigMap; `values.yaml`, `values-kind.yaml`, `values.schema.json`.
+- E5.5 `helm test` hook pod.
+- E5.6 `scripts/chart-check.sh`: `helm lint` + `helm template | kubeconform -strict`.
+
+**Acceptance**
+- [ ] `scripts/chart-check.sh` green
+- [ ] A wrong-type value (e.g. `replicaCount: "two"`) fails at install via the schema
+- [ ] `helm upgrade` keeps the DB password and data
+
+---
+
+## E6. Deploy to kind and verify (spec §7)
+
+**Stories**
+- E6.1 `deploy/kind/cluster.yaml` (single node, pinned image, port mapping to 3000).
+- E6.2 `scripts/kind-up.sh` (create, build, load, `helm upgrade --install --wait`, `helm test`).
+- E6.3 `scripts/smoke.sh` through the frontend, including SSE; shortened match duration for
+  the smoke values.
+- E6.4 `scripts/kind-down.sh`; debug dump on failure (events, describe, logs).
+- E6.5 `scripts/rollout-check.sh`: stream open, `rollout restart`, stream resumes, score
+  unchanged.
+
+**Acceptance**
+- [ ] From a clean clone: `kind-up.sh && smoke.sh http://localhost:3000` green
+- [ ] Smoke fails clearly when a step breaks (e.g. stop the backend), with the debug dump
+- [ ] Rolling-update check green
+- [ ] Second `kind-up.sh` run is an upgrade, not an error
+
+---
+
+## E7. CI (spec §8) — later (user decision 2026-12-02)
+
+**Stories**
+- E7.1 In `github-actions`: scope, build and release `jvm-node.yml` (own sample app first).
+- E7.2 Here: `ci.yml` calling `jvm-node.yml@v1`; `chart-check` and `deploy-kind` jobs using
+  the E5/E6 scripts; debug dump uploaded on failure; calibration test included.
+- E7.3 Gates shown failing once each (test, coverage, chart value, smoke); runs linked.
+- E7.4 Consumer row in the `github-actions` README.
+
+**Acceptance**
+- [ ] CI green on `main`; images on GHCR; kind deploy green on the runner
+- [ ] Each gate shown failing once
+
+---
+
+## E8. README and records (spec §9)
+
+Draft from E2 onward; finalise after E6.
+
+**Stories**
+- E8.1 Pitch, badges, GIF of a live match, smoke-run screenshot.
+- E8.2 "What it shows" with links.
+- E8.3 Mermaid: deployment diagram; live-match request flow.
+- E8.4 How to run (Compose, kind, calibration); calibration chart + paragraph.
+- E8.5 Decision records `0001-kind-and-helm.md`, `0002-stochastic-testing.md`.
+- E8.6 What I'd do next; credits; description and topics (**apply after review**).
+
+**Acceptance**
+- [ ] README meets P1–P4, P7, F1–F5, F10
+- [ ] Decision records merged
+
+---
+
+## Order and dependencies
+
+```
+E0 ──► E1 ──┬──► E2 ──┐
+            ├──► E3 ──┼──► E4 ──► E5 ──► E6 ──► E8 (finalise) ──► E7 (later)
+            └─────────┘
+E8 (draft) can start after E2.
+```
