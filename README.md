@@ -43,8 +43,8 @@ cd frontend && npm install && npm run dev
 # Run frontend tests
 cd frontend && npm test
 
-# Backend tests run during Docker build
-docker compose build backend
+# Run backend tests
+cd backend && ./gradlew test
 ```
 
 ## Stack
@@ -145,7 +145,10 @@ cd frontend && npm test
 # - Game state persistence (localStorage)
 # - Team selection index mapping
 
-# Backend (runs in Docker build)
+# Backend (Gradle; the Docker image build skips tests)
+cd backend && ./gradlew test
+
+# Coverage areas:
 # - Match engine: always produces winner, stat-based outcomes
 # - Player generator: position-appropriate stats
 # - Team generator: 32 teams, deterministic order

@@ -1,0 +1,12 @@
+# Default: normalise text, let Git pick the platform line ending
+* text=auto
+
+# Shell scripts must stay LF or they break inside Linux containers
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+
+# Binaries
+*.jar binary

@@ -4,11 +4,13 @@ backend/.gradle/
 backend/bin/
 *.class
 *.jar
+!backend/gradle/wrapper/gradle-wrapper.jar
 *.war
 
 # Node
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
 
 # IDE
 .idea/
@@ -25,8 +27,4 @@ pgdata/
 
 # Env
 .env
-.env.local
-
-# Legacy (to be removed)
-# src/
-# *.json (legacy data files)
+.env.*
