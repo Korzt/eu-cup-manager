@@ -1,6 +1,6 @@
 # 0001. Deploying with Helm to a local kind cluster
 
-Status: accepted, 2026-12-02 (chart: E5; kind scripts: E6). Spec:
+Status: accepted, 2026-12-02 (chart: E5; kind scripts and preStop: E6). Spec:
 [showcase-upgrade §6–7](../features/showcase-upgrade/spec.md).
 
 ## Context
@@ -81,7 +81,12 @@ Requests and limits on every container. The JVM sizes its heap from the memory l
   out of the Service without restarting it.
 - Rolling updates with `maxUnavailable: 0`: the new backend is ready before the old one
   stops. The old one closes its match streams first (graceful shutdown); browsers reconnect
-  to the new pod and resume from `Last-Event-ID` (E4, checked in E6).
+  to the new pod and resume from `Last-Event-ID` (E4). `scripts/rollout-check.sh` checks it:
+  a stream open across `kubectl rollout restart` gets every event exactly once.
+- A 5 s `preStop` sleep (the native `sleep` action) before shutdown. Endpoint removal is
+  asynchronous: without it, a browser reconnecting in that moment can reach the closing pod
+  and get a 503, and EventSource treats any non-200 as final. The 30 s grace period covers
+  the sleep and the app's 20 s shutdown phase.
 - A ConfigMap checksum annotation rolls the backend when its settings change.
 
 ### Values are validated

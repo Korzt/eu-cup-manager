@@ -1,6 +1,6 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E0–E6 done.** Next: E8 (README and records), then E7 (CI, later). Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0–E6 done; E8 drafted** (GIF and screenshots, review against the showcase standard, and GitHub metadata still open). Next: E7 (CI, later). Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -312,8 +312,26 @@ Draft from E2 onward; finalise after E6.
 - E8.6 What I'd do next; credits; description and topics (**apply after review**).
 
 **Acceptance**
-- [ ] README meets P1–P4, P7, F1–F5, F10
-- [ ] Decision records merged
+- [ ] README meets P1–P4, P7, F1–F5, F10 (not checked: `showcase-standard.md` is outside
+      this repo and wasn't readable from here; written to spec §9)
+- [x] Decision records merged (0001, 0002)
+
+**Notes (2026-12-02)**
+- README rewritten around the pitch: "What it shows" table with links; Mermaid deployment
+  diagram and live-match sequence (both rendered with Mermaid 11 to check syntax and layout);
+  how to run (Compose, kind scripts, tests); real output from this session's kind-up, smoke
+  and rollout-check runs; calibration chart with bands, results and the error bound; decision
+  links; five "what I'd do next"; game, stack, API (checked against the controllers), project
+  structure; how it was built (personal project, grew out of the socket-based version).
+- **Not done (E8.1):** GIF of a live match and a screenshot of the smoke run / `kubectl get
+  pods`. The README shows the real terminal output as text instead; a GIF needs the UI driven
+  in a browser.
+- **Proposed GitHub metadata (apply after review, E8.6):**
+  - Description: "Football manager (Spring Boot, React, PostgreSQL) deployed with Helm to
+    kind and verified: smoke test through nginx, rolling update with a live SSE stream,
+    Monte Carlo-calibrated match engine."
+  - Topics: `helm`, `kubernetes`, `kind`, `spring-boot`, `react`, `postgresql`,
+    `testcontainers`, `server-sent-events`, `monte-carlo`, `infrastructure-as-code`
 
 ---
 
