@@ -133,7 +133,7 @@ rollout-check: all green
 ```bash
 cd backend && ./gradlew test             # unit + integration (PostgreSQL 16 via Testcontainers; needs Docker)
 cd backend && ./gradlew unitTest         # unit only, no Docker
-cd backend && ./gradlew check            # tests + JaCoCo line-coverage gate (73%)
+cd backend && ./gradlew check            # tests + JaCoCo line-coverage gate (72%)
 cd backend && ./gradlew calibrationTest  # 30,000-match Monte Carlo calibration; checks docs/calibration.*
 cd frontend && npm test                  # Vitest
 ```

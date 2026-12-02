@@ -16,7 +16,7 @@ jobs:
     uses: korzt/github-actions/.github/workflows/jvm-node.yml@v1
     with:
       # Same level as the backend's own Gradle gate (jacocoTestCoverageVerification)
-      coverage-threshold: 73
+      coverage-threshold: 72
       publish-images: true
     permissions:
       contents: read

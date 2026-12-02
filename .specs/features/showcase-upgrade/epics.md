@@ -203,7 +203,9 @@ review.
 - nginx: `nginx/default.conf.template`, `BACKEND_URL` (image default
   `http://backend:8080`), `proxy_read_timeout 300s` for SSE. Backend Docker health check on
   `/actuator/health/liveness`; Compose frontend waits for a healthy backend.
-- Coverage 66.2% → **73.8%** line; gate raised to 0.73 (F6 70% met).
+- Coverage 66.2% → **73.8%** line; gate raised to 0.73 (F6 70% met). Lowered to 0.72 in E7.2:
+  the first CI run measured 73.0% (643/881 lines vs 650 locally; a few stream/shutdown lines
+  depend on timing), so the gate failed at 72.98%.
 
 ---
 
@@ -312,7 +314,7 @@ E7.1 and E7.2 done locally; E7.3–E7.4 need pushes (review first).
   coverage, Testcontainers test, Vitest, both images); the workflow's coverage step passes
   at 70 and fails at 100; `check-readme.sh` caught 9 undocumented inputs before the README.
 - **E7.2** here: `.github/workflows/ci.yml`: `build-test` (`jvm-node.yml@v1`, threshold
-  73, images on), `calibration`, `chart-check`, `deploy-kind` (kind-up, smoke at the 60 s
+  72, images on), `calibration`, `chart-check`, `deploy-kind` (kind-up, smoke at the 60 s
   default, rollout-check; debug dump uploaded on failure). `scripts/install-tools.sh`
   installs the pinned tools with checksum checks (tested in `ubuntu:24.04`). actionlint
   clean; inputs validated against a local copy of `jvm-node.yml` (a misspelt input is
@@ -322,7 +324,7 @@ E7.1 and E7.2 done locally; E7.3–E7.4 need pushes (review first).
   2. Merge; tag `v1.1.0`, move `v1`; run `release-smoke` (both workflows) against `@v1`.
   3. Push `showcase-upgrade` here; CI must go green (`jvm-node.yml@v1` resolves only after
      step 2).
-  4. E7.3: show each gate failing once (a broken test, coverage below 73, a bad Helm value,
+  4. E7.3: show each gate failing once (a broken test, coverage below 72, a bad Helm value,
      a failing smoke step), link the runs.
   5. E7.4: consumers row in the github-actions README; CI badge in this README.
 
