@@ -1,6 +1,7 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E0–E6 done; E8 drafted** (GIF and screenshots, review against the showcase standard, and GitHub metadata still open). Next: E7 (CI, later). Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0–E6 done; E8 drafted; E7.1–E7.2 done locally, release needs pushes** (see E7).
+Branch `showcase-upgrade`, 9 commits on `master`, nothing pushed. Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -296,6 +297,40 @@ review.
 **Acceptance**
 - [ ] CI green on `main`; images on GHCR; kind deploy green on the runner
 - [ ] Each gate shown failing once
+
+**Status (2026-12-02, later)**
+
+E7.1 and E7.2 done locally; E7.3–E7.4 need pushes (review first).
+
+- **E7.1** in `korzt/github-actions` (clone in `tmp/github-actions`, ignored here), branch
+  `jvm-node`, commit `4b6cec1`, not pushed: `jvm-node.yml` (Gradle with Docker for
+  Testcontainers, JaCoCo line-coverage gate with outputs, npm ci + tests, both images to
+  GHCR with `python.yml`'s push rule), `examples/jvm-node-app` with `check.sh`, self-test
+  jobs (sample passes and publishes; same sample at threshold 100 must fail the gate),
+  `check-readme.sh` for every reusable workflow, README section, release-smoke job, spec
+  and epics. Checked locally: actionlint + shellcheck clean; `check.sh` green (80.0% line
+  coverage, Testcontainers test, Vitest, both images); the workflow's coverage step passes
+  at 70 and fails at 100; `check-readme.sh` caught 9 undocumented inputs before the README.
+- **E7.2** here: `.github/workflows/ci.yml`: `build-test` (`jvm-node.yml@v1`, threshold
+  73, images on), `calibration`, `chart-check`, `deploy-kind` (kind-up, smoke at the 60 s
+  default, rollout-check; debug dump uploaded on failure). `scripts/install-tools.sh`
+  installs the pinned tools with checksum checks (tested in `ubuntu:24.04`). actionlint
+  clean; inputs validated against a local copy of `jvm-node.yml` (a misspelt input is
+  caught). Fixed on the way: `backend/gradlew` was committed without the executable bit.
+- **Order to release (all need pushes):**
+  1. Push `jvm-node` in github-actions, PR; self-test green on the PR.
+  2. Merge; tag `v1.1.0`, move `v1`; run `release-smoke` (both workflows) against `@v1`.
+  3. Push `showcase-upgrade` here; CI must go green (`jvm-node.yml@v1` resolves only after
+     step 2).
+  4. E7.3: show each gate failing once (a broken test, coverage below 73, a bad Helm value,
+     a failing smoke step), link the runs.
+  5. E7.4: consumers row in the github-actions README; CI badge in this README.
+
+Other open items, outside E7:
+- E8: live-match GIF and screenshots; README review against `showcase-standard.md` (outside
+  this repo); apply the proposed GitHub description and topics after review.
+- On Windows, Docker Desktop's kubectl 1.36 comes before the pinned 1.37 on PATH
+  (`deploy/TOOLS.md`).
 
 ---
 

@@ -30,4 +30,14 @@ which is on the system PATH and so comes before winget's (user PATH). Check with
 ahead of Docker's in PATH or set `KUBECTL` to the 1.37 binary; the scripts use
 `${KUBECTL:-kubectl}`.
 
+## Installing on Linux (and CI)
+
+```bash
+sudo scripts/install-tools.sh            # kind, kubectl, helm, kubeconform into /usr/local/bin
+scripts/install-tools.sh "$HOME/bin"     # or anywhere on PATH
+```
+
+It downloads the versions above and checks each against its project's published checksum.
+The versions are set at the top of the script: change them there and here together.
+
 The scripts are bash: run them in Git Bash or WSL (spec, Open question 5).

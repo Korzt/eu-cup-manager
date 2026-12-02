@@ -32,3 +32,6 @@ pgdata/
 
 # Script output (kind debug dumps)
 /build/
+
+# Scratch clones of other repos (e.g. tmp/github-actions)
+/tmp/
