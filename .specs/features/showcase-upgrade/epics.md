@@ -1,6 +1,6 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E0 and E1 done.** Next: E2/E3. Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0, E1 and E2 done.** Next: E3. Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -102,10 +102,27 @@ review.
 - E2.7 If the engine misses the bands: tune it (Open question 3), record before/after.
 
 **Acceptance**
-- [ ] Same seed → identical events and score
-- [ ] No unit test can fail by chance (all seeded)
-- [ ] `./gradlew calibrationTest` green; bands and bounds documented
-- [ ] Chart in `docs/` matches the CSV
+- [x] Same seed → identical events and score
+- [x] No unit test can fail by chance (all seeded)
+- [x] `./gradlew calibrationTest` green; bands and bounds documented
+- [x] Chart in `docs/` matches the CSV
+
+**Notes (2026-12-02)** Details and before/after numbers in
+[0002-stochastic-testing.md](../../decisions/0002-stochastic-testing.md).
+- Seeds, not a shared generator: `SeedSource` (from `eucup.random.seed`) hands out
+  tournament seeds; generators are built per tournament, the engine per match
+  (`derive(tournamentSeed, matchId)`). A shared generator can't replay under concurrency.
+  `POST /api/tournaments` takes an optional `seed`; checked live: same seed → identical
+  squads and bracket.
+- Engine tuned (E2.7): `BASE_GOAL_CHANCE` 0.12 → 0.16, `HOME_ADVANTAGE` 3 → 7. Before, goals
+  per 90 were 1.5–1.7 and draws after 90 33–36% for close pairings.
+- Also fixed: sudden-death kicks were one summary event per round, so the frontend's live
+  score was wrong after sudden death.
+- Chart rendered by a Java class in the test sources (no Python/Node dependency);
+  `./gradlew calibrationTest -PupdateCalibration` regenerates CSV + SVG. Stale CSV checked
+  to fail.
+- V3 checked on an empty DB (Compose) and on a DB with existing tournaments (backfill).
+  E3's migration test should cover both.
 
 ---
 

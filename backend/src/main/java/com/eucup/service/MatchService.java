@@ -8,6 +8,7 @@ import com.eucup.model.enums.MatchStatus;
 import com.eucup.model.enums.PlayerStatus;
 import com.eucup.model.enums.EventType;
 import com.eucup.model.enums.TournamentRound;
+import com.eucup.random.SeedSource;
 import com.eucup.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,6 @@ public class MatchService {
     private final PlayerRepository playerRepository;
     private final ClubRepository clubRepository;
     private final TournamentRepository tournamentRepository;
-    private final MatchEngine matchEngine;
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -142,7 +142,12 @@ public class MatchService {
         Squad homeSquad = new Squad(homeClub.getId(), homeClub.getName(), homePlayers);
         Squad awaySquad = new Squad(awayClub.getId(), awayClub.getName(), awayPlayers);
 
-        return matchEngine.simulate(match.getId(), homeSquad, awaySquad);
+        // Each match has its own seed, derived from the tournament's: same tournament, same match
+        long tournamentSeed = tournamentRepository.findById(match.getTournamentId())
+                .orElseThrow(() -> new NoSuchElementException("Tournament not found"))
+                .getSeed();
+        MatchEngine engine = new MatchEngine(SeedSource.generator(SeedSource.derive(tournamentSeed, match.getId())));
+        return engine.simulate(match.getId(), homeSquad, awaySquad);
     }
 
     private List<Player> getMatchPlayers(Club club) {

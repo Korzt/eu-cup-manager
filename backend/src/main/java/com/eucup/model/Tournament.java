@@ -34,6 +34,10 @@ public class Tournament {
     @Column(name = "winner_id")
     private Long winnerId;
 
+    /** Seed the squads, bracket and match results are generated from (see SeedSource). */
+    @Column(nullable = false)
+    private long seed;
+
     @Column(name = "transfer_window_open", nullable = false)
     private boolean transferWindowOpen;
 

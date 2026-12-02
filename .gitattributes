@@ -10,3 +10,7 @@ gradlew text eol=lf
 
 # Binaries
 *.jar binary
+
+# Calibration report: compared byte-for-byte by the calibration test
+docs/calibration.csv text eol=lf
+docs/calibration.svg text eol=lf

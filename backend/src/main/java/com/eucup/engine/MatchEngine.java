@@ -4,29 +4,69 @@ import com.eucup.model.MatchEvent;
 import com.eucup.model.Player;
 import com.eucup.model.enums.EventType;
 import com.eucup.model.enums.Position;
-import org.springframework.stereotype.Component;
 
 import java.util.*;
+import java.util.random.RandomGenerator;
 
-@Component
+/**
+ * Simulates one knockout match. All randomness comes from the injected generator, so the
+ * same seed and squads always produce the same match.
+ */
 public class MatchEngine {
 
-    private final Random random = new Random();
+    // Tuned against MatchEngineCalibrationTest; see .specs/decisions/0002-stochastic-testing.md
+    static final double HOME_ADVANTAGE = 7;          // added to the home side's strength
+    static final double BASE_GOAL_CHANCE = 0.16;     // per attacking event, before the stat difference
+    static final double GOAL_CHANCE_PER_POINT = 0.004;
+
+    static final double YELLOW_CARD_CHANCE = 0.15;   // per foul
+    static final double STRAIGHT_RED_CHANCE = 0.005; // per foul
+
+    private final RandomGenerator random;
+
+    public MatchEngine(RandomGenerator random) {
+        this.random = random;
+    }
 
     public record Squad(Long clubId, String clubName, List<Player> players) {}
 
     public record MatchResult(int homeScore, int awayScore, boolean hasExtraTime,
                               boolean hasPenalties, List<MatchEvent> events) {}
 
+    /** Per-match state: score, bookings and who is still on the pitch. */
+    private static final class State {
+        final Squad home;
+        final Squad away;
+        final List<Player> homeOnPitch;
+        final List<Player> awayOnPitch;
+        final Map<Player, Integer> yellows = new IdentityHashMap<>();
+        int homeScore;
+        int awayScore;
+
+        State(Squad home, Squad away) {
+            this.home = home;
+            this.away = away;
+            this.homeOnPitch = new ArrayList<>(home.players());
+            this.awayOnPitch = new ArrayList<>(away.players());
+        }
+
+        List<Player> onPitch(Squad squad) {
+            return squad == home ? homeOnPitch : awayOnPitch;
+        }
+
+        String score() {
+            return home.clubName() + " " + homeScore + " - " + awayScore + " " + away.clubName();
+        }
+    }
+
     /**
      * Simulate a full match. Always produces a winner (extra time + penalties if needed).
      */
     public MatchResult simulate(Long matchId, Squad home, Squad away) {
         List<MatchEvent> events = new ArrayList<>();
-        int homeScore = 0;
-        int awayScore = 0;
+        State state = new State(home, away);
 
-        double homeStrength = calculateStrength(home.players()) + 3; // home advantage
+        double homeStrength = calculateStrength(home.players()) + HOME_ADVANTAGE;
         double awayStrength = calculateStrength(away.players());
 
         // Kick-off
@@ -34,51 +74,44 @@ public class MatchEngine {
                 "⚽ Kick-off! " + home.clubName() + " vs " + away.clubName()));
 
         // First half (1-45)
-        int[] firstHalf = simulateHalf(matchId, events, home, away, homeStrength, awayStrength, 1, 45, homeScore, awayScore);
-        homeScore = firstHalf[0];
-        awayScore = firstHalf[1];
+        simulatePeriod(matchId, events, state, homeStrength, awayStrength, 1, 45);
 
         // Half-time
         events.add(buildEvent(matchId, 45, EventType.HALF_TIME, null, null,
-                "🕐 Half-time: " + home.clubName() + " " + homeScore + " - " + awayScore + " " + away.clubName()));
+                "🕐 Half-time: " + state.score()));
 
         // Second half (46-90)
-        int[] secondHalf = simulateHalf(matchId, events, home, away, homeStrength, awayStrength, 46, 90, homeScore, awayScore);
-        homeScore = secondHalf[0];
-        awayScore = secondHalf[1];
+        simulatePeriod(matchId, events, state, homeStrength, awayStrength, 46, 90);
 
         boolean hasExtraTime = false;
         boolean hasPenalties = false;
 
-        if (homeScore == awayScore) {
+        if (state.homeScore == state.awayScore) {
             // Extra time
             hasExtraTime = true;
             events.add(buildEvent(matchId, 90, EventType.EXTRA_TIME_START, null, null,
                     "⏱️ Scores level! Extra time begins."));
 
-            int[] et = simulateHalf(matchId, events, home, away, homeStrength * 0.9, awayStrength * 0.9, 91, 120, homeScore, awayScore);
-            homeScore = et[0];
-            awayScore = et[1];
+            simulatePeriod(matchId, events, state, homeStrength * 0.9, awayStrength * 0.9, 91, 120);
         }
 
-        if (homeScore == awayScore) {
+        if (state.homeScore == state.awayScore) {
             // Penalties
             hasPenalties = true;
-            int[] penResult = simulatePenalties(matchId, events, home, away);
-            homeScore += penResult[0];
-            awayScore += penResult[1];
+            int[] penResult = simulatePenalties(matchId, events, state);
+            state.homeScore += penResult[0];
+            state.awayScore += penResult[1];
         }
 
         // Full-time
         events.add(buildEvent(matchId, hasExtraTime ? 120 : 90, EventType.FULL_TIME, null, null,
-                "🏁 Full-time: " + home.clubName() + " " + homeScore + " - " + awayScore + " " + away.clubName()));
+                "🏁 Full-time: " + state.score()));
 
-        return new MatchResult(homeScore, awayScore, hasExtraTime, hasPenalties, events);
+        return new MatchResult(state.homeScore, state.awayScore, hasExtraTime, hasPenalties, events);
     }
 
-    private int[] simulateHalf(Long matchId, List<MatchEvent> events, Squad home, Squad away,
-                               double homeStrength, double awayStrength,
-                               int startMin, int endMin, int homeScore, int awayScore) {
+    private void simulatePeriod(Long matchId, List<MatchEvent> events, State state,
+                                double homeStrength, double awayStrength, int startMin, int endMin) {
         for (int minute = startMin; minute <= endMin; minute++) {
             // ~30% chance of an event per minute
             if (random.nextDouble() > 0.30) continue;
@@ -86,69 +119,86 @@ public class MatchEngine {
             double totalStrength = homeStrength + awayStrength;
             // Better team gets more attacking events
             boolean isHomeEvent = random.nextDouble() < (homeStrength / totalStrength);
-            Squad attacking = isHomeEvent ? home : away;
-            Squad defending = isHomeEvent ? away : home;
+            Squad attacking = isHomeEvent ? state.home : state.away;
+            Squad defending = isHomeEvent ? state.away : state.home;
+            List<Player> attackers = state.onPitch(attacking);
+            List<Player> defenders = state.onPitch(defending);
 
-            EventType eventType = rollEventType(attacking, defending);
+            EventType eventType = rollEventType(attackers, defenders);
 
             switch (eventType) {
                 case GOAL -> {
-                    Player scorer = selectPlayer(attacking.players(), true);
-                    Player assist = selectAssist(attacking.players(), scorer);
-                    if (isHomeEvent) homeScore++;
-                    else awayScore++;
+                    Player scorer = selectPlayer(attackers, true);
+                    Player assist = selectAssist(attackers, scorer);
+                    if (isHomeEvent) state.homeScore++;
+                    else state.awayScore++;
                     events.add(buildEvent(matchId, minute, EventType.GOAL, scorer.getId(),
                             assist != null ? assist.getId() : null,
                             "⚽ " + minute + "' — GOAL! " + scorer.getFullName() + " (" + attacking.clubName() + ") scores! " +
-                                    home.clubName() + " " + homeScore + " - " + awayScore + " " + away.clubName()));
+                                    state.score()));
                 }
                 case SHOT_SAVED -> {
-                    Player shooter = selectPlayer(attacking.players(), true);
-                    Player gk = getGoalkeeper(defending.players());
+                    Player shooter = selectPlayer(attackers, true);
+                    Player gk = getGoalkeeper(defenders);
                     events.add(buildEvent(matchId, minute, EventType.SHOT_SAVED, gk.getId(), shooter.getId(),
                             "🧤 " + minute + "' — Great save by " + gk.getFullName() + " (" + defending.clubName() + ")! " +
                                     shooter.getFullName() + " (" + attacking.clubName() + ")'s effort denied."));
                 }
                 case SHOT_MISSED -> {
-                    Player shooter = selectPlayer(attacking.players(), true);
+                    Player shooter = selectPlayer(attackers, true);
                     events.add(buildEvent(matchId, minute, EventType.SHOT_MISSED, shooter.getId(), null,
                             "💨 " + minute + "' — " + shooter.getFullName() + " (" + attacking.clubName() + ") fires wide!"));
                 }
                 case FOUL -> {
-                    Player fouler = selectPlayer(defending.players(), false);
+                    Player fouler = selectPlayer(defenders, false);
                     events.add(buildEvent(matchId, minute, EventType.FOUL, fouler.getId(), null,
                             "⚠️ " + minute + "' — Foul by " + fouler.getFullName() + " (" + defending.clubName() + ")"));
-
-                    // 15% chance of yellow
-                    if (random.nextDouble() < 0.15) {
-                        events.add(buildEvent(matchId, minute, EventType.YELLOW_CARD, fouler.getId(), null,
-                                "🟨 " + minute + "' — " + fouler.getFullName() + " is booked."));
-                        // 3% chance straight red on top of yellow
-                        if (random.nextDouble() < 0.03) {
-                            events.add(buildEvent(matchId, minute, EventType.RED_CARD, fouler.getId(), null,
-                                    "🟥 " + minute + "' — " + fouler.getFullName() + " receives a second yellow! Sent off!"));
-                        }
-                    }
+                    bookFoul(matchId, events, state, defenders, fouler, minute);
                 }
                 case INJURY -> {
-                    Player injured = selectPlayer(attacking.players(), false);
+                    Player injured = selectPlayer(attackers, false);
                     events.add(buildEvent(matchId, minute, EventType.INJURY, injured.getId(), null,
                             "🤕 " + minute + "' — " + injured.getFullName() + " goes down injured. Will miss the next round."));
                 }
                 default -> {}
             }
         }
-
-        return new int[]{homeScore, awayScore};
     }
 
-    private EventType rollEventType(Squad attacking, Squad defending) {
+    /**
+     * Card for a foul: a small chance of a straight red, otherwise a chance of a yellow.
+     * A second yellow is a red. A sent-off player leaves the pitch for the rest of the match.
+     */
+    private void bookFoul(Long matchId, List<MatchEvent> events, State state,
+                          List<Player> onPitch, Player fouler, int minute) {
+        if (random.nextDouble() < STRAIGHT_RED_CHANCE) {
+            events.add(buildEvent(matchId, minute, EventType.RED_CARD, fouler.getId(), null,
+                    "🟥 " + minute + "' — " + fouler.getFullName() + " is shown a straight red! Sent off!"));
+            onPitch.remove(fouler);
+            return;
+        }
+        if (random.nextDouble() >= YELLOW_CARD_CHANCE) return;
+
+        int yellows = state.yellows.merge(fouler, 1, Integer::sum);
+        if (yellows == 1) {
+            events.add(buildEvent(matchId, minute, EventType.YELLOW_CARD, fouler.getId(), null,
+                    "🟨 " + minute + "' — " + fouler.getFullName() + " is booked."));
+        } else {
+            events.add(buildEvent(matchId, minute, EventType.YELLOW_CARD, fouler.getId(), null,
+                    "🟨 " + minute + "' — " + fouler.getFullName() + " is booked again."));
+            events.add(buildEvent(matchId, minute, EventType.RED_CARD, fouler.getId(), null,
+                    "🟥 " + minute + "' — " + fouler.getFullName() + " receives a second yellow! Sent off!"));
+            onPitch.remove(fouler);
+        }
+    }
+
+    private EventType rollEventType(List<Player> attackers, List<Player> defenders) {
         double roll = random.nextDouble();
-        double attackPower = attacking.players().stream().mapToInt(Player::getShooting).average().orElse(50);
-        double defencePower = defending.players().stream().mapToInt(Player::getDefending).average().orElse(50);
+        double attackPower = attackers.stream().mapToInt(Player::getShooting).average().orElse(50);
+        double defencePower = defenders.stream().mapToInt(Player::getDefending).average().orElse(50);
 
         // Stronger differential — better teams score significantly more
-        double goalChance = 0.12 + (attackPower - defencePower) * 0.004;
+        double goalChance = BASE_GOAL_CHANCE + (attackPower - defencePower) * GOAL_CHANCE_PER_POINT;
         goalChance = Math.max(0.05, Math.min(0.22, goalChance));
 
         double saveChance = goalChance * 0.8;
@@ -169,55 +219,47 @@ public class MatchEngine {
         return EventType.SHOT_MISSED; // fallback — a shot that goes wide
     }
 
-    private int[] simulatePenalties(Long matchId, List<MatchEvent> events, Squad home, Squad away) {
+    private int[] simulatePenalties(Long matchId, List<MatchEvent> events, State state) {
+        Squad home = state.home;
+        Squad away = state.away;
         int homePens = 0, awayPens = 0;
-        List<Player> homeTakers = getPenaltyTakers(home.players());
-        List<Player> awayTakers = getPenaltyTakers(away.players());
+        // Only players still on the pitch take penalties
+        List<Player> homeTakers = getPenaltyTakers(state.homeOnPitch);
+        List<Player> awayTakers = getPenaltyTakers(state.awayOnPitch);
+        Player homeGk = getGoalkeeper(state.homeOnPitch);
+        Player awayGk = getGoalkeeper(state.awayOnPitch);
 
         events.add(buildEvent(matchId, 120, EventType.PENALTY, null, null,
                 "🎯 Penalty shootout begins!"));
 
-        // 5 rounds
-        for (int i = 0; i < 5; i++) {
-            if (takePenalty(homeTakers.get(i % homeTakers.size()), getGoalkeeper(away.players()))) {
-                homePens++;
-                events.add(buildEvent(matchId, 121 + i, EventType.PENALTY, homeTakers.get(i % homeTakers.size()).getId(), null,
-                        "✅ " + home.clubName() + " — " + homeTakers.get(i % homeTakers.size()).getFullName() + " scores! (" + homePens + "-" + awayPens + ")"));
-            } else {
-                events.add(buildEvent(matchId, 121 + i, EventType.PENALTY, homeTakers.get(i % homeTakers.size()).getId(), null,
-                        "❌ " + home.clubName() + " — " + homeTakers.get(i % homeTakers.size()).getFullName() + " misses! (" + homePens + "-" + awayPens + ")"));
+        // 5 rounds, then sudden death. Every kick is its own event.
+        int[] pens = new int[2];
+        for (int round = 0; round < 5 || pens[0] == pens[1]; round++) {
+            if (round == 5) {
+                events.add(buildEvent(matchId, 121 + round, EventType.PENALTY, null, null,
+                        "🎯 Level after five each — sudden death!"));
             }
+            kick(matchId, events, home, homeTakers.get(round % homeTakers.size()), awayGk, pens, 0, round);
+            kick(matchId, events, away, awayTakers.get(round % awayTakers.size()), homeGk, pens, 1, round);
 
-            if (takePenalty(awayTakers.get(i % awayTakers.size()), getGoalkeeper(home.players()))) {
-                awayPens++;
-                events.add(buildEvent(matchId, 121 + i, EventType.PENALTY, awayTakers.get(i % awayTakers.size()).getId(), null,
-                        "✅ " + away.clubName() + " — " + awayTakers.get(i % awayTakers.size()).getFullName() + " scores! (" + homePens + "-" + awayPens + ")"));
-            } else {
-                events.add(buildEvent(matchId, 121 + i, EventType.PENALTY, awayTakers.get(i % awayTakers.size()).getId(), null,
-                        "❌ " + away.clubName() + " — " + awayTakers.get(i % awayTakers.size()).getFullName() + " misses! (" + homePens + "-" + awayPens + ")"));
-            }
-
-            // Check if mathematically decided
-            int remaining = 4 - i;
-            if (homePens > awayPens + remaining || awayPens > homePens + remaining) break;
+            // Check if mathematically decided within the first five rounds
+            int remaining = 4 - round;
+            if (round < 5 && (pens[0] > pens[1] + remaining || pens[1] > pens[0] + remaining)) break;
         }
 
-        // Sudden death
-        int round = 5;
-        while (homePens == awayPens) {
-            int idx = round % homeTakers.size();
-            boolean homeScored = takePenalty(homeTakers.get(idx), getGoalkeeper(away.players()));
-            boolean awayScored = takePenalty(awayTakers.get(idx), getGoalkeeper(home.players()));
+        return pens;
+    }
 
-            if (homeScored) homePens++;
-            if (awayScored) awayPens++;
-
-            events.add(buildEvent(matchId, 121 + round, EventType.PENALTY, null, null,
-                    "🎯 Sudden death round " + (round - 4) + ": " + home.clubName() + " " + homePens + " - " + awayPens + " " + away.clubName()));
-            round++;
-        }
-
-        return new int[]{homePens, awayPens};
+    /** One shootout kick; {@code side} 0 = home, 1 = away. Shootout minutes are 121, 122, … */
+    private void kick(Long matchId, List<MatchEvent> events, Squad team, Player taker, Player gk,
+                      int[] pens, int side, int round) {
+        boolean scored = takePenalty(taker, gk);
+        if (scored) pens[side]++;
+        String tally = " (" + pens[0] + "-" + pens[1] + ")";
+        events.add(buildEvent(matchId, 121 + round, EventType.PENALTY, taker.getId(), null,
+                scored
+                        ? "✅ " + team.clubName() + " — " + taker.getFullName() + " scores!" + tally
+                        : "❌ " + team.clubName() + " — " + taker.getFullName() + " misses!" + tally));
     }
 
     private boolean takePenalty(Player taker, Player gk) {
@@ -249,7 +291,7 @@ public class MatchEngine {
 
     private Player selectAssist(List<Player> players, Player scorer) {
         List<Player> others = players.stream()
-                .filter(p -> !p.getId().equals(scorer.getId()))
+                .filter(p -> p != scorer)
                 .toList();
         if (others.isEmpty() || random.nextDouble() < 0.2) return null; // 20% unassisted
         return weightedSelect(others, Player::getPassing);

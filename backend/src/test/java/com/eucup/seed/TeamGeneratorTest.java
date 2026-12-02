@@ -2,6 +2,7 @@ package com.eucup.seed;
 
 import com.eucup.model.Club;
 import com.eucup.model.Player;
+import com.eucup.random.SeedSource;
 import com.eucup.seed.TeamGenerator.GeneratedTeam;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,7 @@ class TeamGeneratorTest {
 
     @BeforeEach
     void setUp() {
-        generator = new TeamGenerator(new PlayerGenerator());
+        generator = new TeamGenerator(SeedSource.generator(20261202L));
     }
 
     @Test
@@ -110,5 +111,31 @@ class TeamGeneratorTest {
         for (GeneratedTeam team : teams) {
             assertEquals(tournamentId, team.club().getTournamentId());
         }
+    }
+
+    @Test
+    void generateAllTeams_sameSeedGivesSameTeams() {
+        List<GeneratedTeam> a = new TeamGenerator(SeedSource.generator(99L)).generateAllTeams(1L);
+        List<GeneratedTeam> b = new TeamGenerator(SeedSource.generator(99L)).generateAllTeams(1L);
+
+        for (int i = 0; i < 32; i++) {
+            assertEquals(a.get(i).club().getBudget(), b.get(i).club().getBudget());
+            List<Player> pa = a.get(i).players();
+            List<Player> pb = b.get(i).players();
+            for (int j = 0; j < pa.size(); j++) {
+                assertEquals(pa.get(j).getFullName(), pb.get(j).getFullName());
+                assertEquals(pa.get(j).getOverallRating(), pb.get(j).getOverallRating());
+            }
+        }
+    }
+
+    @Test
+    void generateAllTeams_differentSeedsGiveDifferentPlayers() {
+        List<GeneratedTeam> a = new TeamGenerator(SeedSource.generator(1L)).generateAllTeams(1L);
+        List<GeneratedTeam> b = new TeamGenerator(SeedSource.generator(2L)).generateAllTeams(1L);
+
+        assertNotEquals(
+                a.get(0).players().stream().map(Player::getFullName).toList(),
+                b.get(0).players().stream().map(Player::getFullName).toList());
     }
 }

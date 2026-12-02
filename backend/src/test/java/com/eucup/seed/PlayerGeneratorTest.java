@@ -4,7 +4,8 @@ import com.eucup.model.Player;
 import com.eucup.model.enums.Position;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.RepeatedTest;
+
+import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -14,7 +15,7 @@ class PlayerGeneratorTest {
 
     @BeforeEach
     void setUp() {
-        generator = new PlayerGenerator();
+        generator = new PlayerGenerator(new SplittableRandom(20261202L));
     }
 
     @Test
@@ -159,5 +160,16 @@ class PlayerGeneratorTest {
 
         double avg = (double) total / count;
         assertTrue(avg <= 72, "Underdog tier avg should be <= 72, got " + avg);
+    }
+
+    @Test
+    void generate_sameSeedGivesSamePlayer() {
+        Player a = new PlayerGenerator(new SplittableRandom(7L)).generate(Position.ST, 80, true);
+        Player b = new PlayerGenerator(new SplittableRandom(7L)).generate(Position.ST, 80, true);
+
+        assertEquals(a.getFullName(), b.getFullName());
+        assertEquals(a.getOverallRating(), b.getOverallRating());
+        assertEquals(a.getShooting(), b.getShooting());
+        assertEquals(a.getMarketValue(), b.getMarketValue());
     }
 }

@@ -3,14 +3,11 @@ package com.eucup.seed;
 import com.eucup.model.Player;
 import com.eucup.model.enums.PlayerStatus;
 import com.eucup.model.enums.Position;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.*;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.List;
+import java.util.random.RandomGenerator;
 
-@Component
 public class PlayerGenerator {
 
     private static final List<String> FIRST_NAMES = List.of(
@@ -45,7 +42,11 @@ public class PlayerGenerator {
             "Switzerland", "Czech Republic", "Romania", "Greece", "Ukraine", "Russia"
     );
 
-    private final Random random = new Random();
+    private final RandomGenerator random;
+
+    public PlayerGenerator(RandomGenerator random) {
+        this.random = random;
+    }
 
     public Player generate(Position position, int teamTierOverall, boolean isStar) {
         int targetOverall = teamTierOverall;

@@ -43,3 +43,27 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// Calibration (Monte Carlo, ~30k matches) runs on its own: ./gradlew calibrationTest
+tasks.test {
+    useJUnitPlatform {
+        excludeTags("calibration")
+    }
+}
+
+val calibrationTest by tasks.registering(Test::class) {
+    description = "Monte Carlo calibration of the match engine; checks docs/calibration.*"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform {
+        includeTags("calibration")
+    }
+    systemProperty("eucup.calibration.buildDir", layout.buildDirectory.dir("calibration").get().asFile.absolutePath)
+    systemProperty("eucup.calibration.docsDir", rootProject.projectDir.resolve("../docs").canonicalPath)
+    systemProperty("eucup.calibration.update", project.hasProperty("updateCalibration").toString())
+    testLogging {
+        showStandardStreams = true
+    }
+    outputs.upToDateWhen { false }
+}

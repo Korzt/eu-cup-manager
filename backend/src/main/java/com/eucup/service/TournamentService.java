@@ -2,7 +2,9 @@ package com.eucup.service;
 
 import com.eucup.model.*;
 import com.eucup.model.enums.*;
+import com.eucup.random.SeedSource;
 import com.eucup.repository.*;
+import com.eucup.seed.StartingXI;
 import com.eucup.seed.TeamGenerator;
 import com.eucup.seed.TeamGenerator.GeneratedTeam;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
 @Service
@@ -20,13 +23,21 @@ public class TournamentService {
     private final ClubRepository clubRepository;
     private final PlayerRepository playerRepository;
     private final MatchRepository matchRepository;
-    private final TeamGenerator teamGenerator;
+    private final SeedSource seedSource;
 
+    /**
+     * Create a tournament. With a {@code seed}, squads and bracket are exactly those of any
+     * other tournament created with the same seed; without one, a new seed is drawn.
+     */
     @Transactional
-    public Tournament createTournament(String name, Long userClubIndex) {
+    public Tournament createTournament(String name, Long userClubIndex, Long seed) {
+        long tournamentSeed = seed != null ? seed : seedSource.nextSeed();
+        RandomGenerator random = SeedSource.generator(tournamentSeed);
+
         // Create tournament
         Tournament tournament = Tournament.builder()
                 .name(name)
+                .seed(tournamentSeed)
                 .currentRound(TournamentRound.R32)
                 .status(TournamentStatus.IN_PROGRESS)
                 .transferWindowOpen(false)
@@ -34,7 +45,7 @@ public class TournamentService {
         tournament = tournamentRepository.save(tournament);
 
         // Generate 32 teams with players
-        List<GeneratedTeam> teams = teamGenerator.generateAllTeams(tournament.getId());
+        List<GeneratedTeam> teams = new TeamGenerator(random).generateAllTeams(tournament.getId());
 
         List<Club> savedClubs = new ArrayList<>();
         for (int i = 0; i < teams.size(); i++) {
@@ -60,7 +71,7 @@ public class TournamentService {
         }
 
         // Generate R32 bracket (random draw)
-        generateBracket(tournament.getId(), savedClubs);
+        generateBracket(tournament.getId(), savedClubs, random);
 
         // Open transfer window before first match
         tournament.setTransferWindowOpen(true);
@@ -69,9 +80,9 @@ public class TournamentService {
         return tournament;
     }
 
-    private void generateBracket(Long tournamentId, List<Club> clubs) {
+    private void generateBracket(Long tournamentId, List<Club> clubs, RandomGenerator random) {
         List<Club> shuffled = new ArrayList<>(clubs);
-        Collections.shuffle(shuffled);
+        Collections.shuffle(shuffled, random);
 
         for (int i = 0; i < shuffled.size(); i += 2) {
             Match match = Match.builder()
@@ -87,42 +98,13 @@ public class TournamentService {
 
     /**
      * Auto-selects the best starting XI for a club based on a default 4-3-3 formation.
-     * Picks the highest-rated available player for each position.
      */
     private void autoSelectStartingXI(Long clubId) {
-        List<Player> squad = playerRepository.findByClubId(clubId);
-
-        // 4-3-3 positions needed
-        Position[] needed = {
-                Position.GK,
-                Position.CB, Position.CB, Position.LB, Position.RB,
-                Position.CM, Position.CM, Position.CM,
-                Position.LW, Position.ST, Position.RW
-        };
-
-        Set<Long> used = new HashSet<>();
-
-        for (Position pos : needed) {
-            // Find best unused player at this position
-            Player best = squad.stream()
-                    .filter(p -> p.getPosition() == pos && !used.contains(p.getId()))
-                    .max(Comparator.comparingInt(Player::getOverallRating))
-                    .orElse(null);
-
-            // If no player at exact position, pick best unused player overall
-            if (best == null) {
-                best = squad.stream()
-                        .filter(p -> !used.contains(p.getId()))
-                        .max(Comparator.comparingInt(Player::getOverallRating))
-                        .orElse(null);
-            }
-
-            if (best != null) {
-                best.setStarting(true);
-                best.setStartingPosition(pos.name());
-                used.add(best.getId());
-                playerRepository.save(best);
-            }
+        for (StartingXI.Pick pick : StartingXI.select(playerRepository.findByClubId(clubId))) {
+            Player player = pick.player();
+            player.setStarting(true);
+            player.setStartingPosition(pick.slot().name());
+            playerRepository.save(player);
         }
     }
 

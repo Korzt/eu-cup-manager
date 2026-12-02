@@ -39,6 +39,7 @@ class RepositoryTest {
     void setUp() {
         tournament = tournamentRepository.save(Tournament.builder()
                 .name("Test Cup")
+                .seed(1L)
                 .currentRound(TournamentRound.R32)
                 .status(TournamentStatus.IN_PROGRESS)
                 .transferWindowOpen(true)
