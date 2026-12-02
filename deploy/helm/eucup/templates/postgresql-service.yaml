@@ -1,0 +1,17 @@
+{{- if .Values.postgresql.enabled }}
+# Headless: the StatefulSet's governing Service; resolves straight to the pod
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "eucup.postgresql.fullname" . }}
+  labels:
+    {{- include "eucup.labels" (dict "ctx" $ "component" "database") | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "eucup.selectorLabels" (dict "ctx" $ "component" "database") | nindent 4 }}
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: postgresql
+{{- end }}

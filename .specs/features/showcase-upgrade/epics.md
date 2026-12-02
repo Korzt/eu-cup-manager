@@ -1,6 +1,6 @@
 # Showcase upgrade: epics
 
-Source: [spec.md](spec.md). Status 2026-12-02: **E0–E4 done.** Next: E5. Open questions 1–5 answered (personal project; Helm/K8s not
+Source: [spec.md](spec.md). Status 2026-12-02: **E0–E5 done.** Next: E6. Open questions 1–5 answered (personal project; Helm/K8s not
 new; recommendations accepted for 3–5).
 
 Work on a branch (`showcase-upgrade`). Nothing is pushed, tagged or made public without
@@ -218,9 +218,28 @@ review.
 - E5.6 `scripts/chart-check.sh`: `helm lint` + `helm template | kubeconform -strict`.
 
 **Acceptance**
-- [ ] `scripts/chart-check.sh` green
-- [ ] A wrong-type value (e.g. `replicaCount: "two"`) fails at install via the schema
-- [ ] `helm upgrade` keeps the DB password and data
+- [x] `scripts/chart-check.sh` green
+- [x] A wrong-type value (e.g. `replicaCount: "two"`) fails at install via the schema
+- [x] `helm upgrade` keeps the DB password and data
+
+**Notes (2026-12-02)** Decisions in [0001-kind-and-helm.md](../../decisions/0001-kind-and-helm.md).
+- Chart `deploy/helm/eucup/`: backend (Deployment, Service, ConfigMap), frontend (Deployment,
+  Service), Postgres (StatefulSet, headless Service, PVC), DB Secret (generated, kept via
+  `lookup`), NOTES.txt, `helm test` pod. `externalDatabase` option.
+- `chart-check.sh`: lint (defaults, kind), kubeconform 1.37.0 strict on three value sets
+  (9/9/6 resources valid), 9 bad values rejected by the schema (and for the schema reason).
+- Installed by hand on a throwaway kind cluster (E6 scripts automate it):
+  - **Bug found:** backend stuck in `wait-for-db`. `pg_isready` without `-U` looks up the
+    local user; UID 10001 has no passwd entry → "no attempt", forever. Fixed with `-U`.
+  - `helm test` passed (backend readiness via Service; `/api/health` via nginx).
+  - In each running container: non-root UID (10001/101/70), root filesystem read-only,
+    `CapEff` 0.
+  - Upgrade changing backend config and Postgres limits: password hash unchanged, Postgres
+    pod recreated, data still there, backend rolled to the new config.
+  - `helm install --set-string backend.replicaCount=two` → "at '/backend/replicaCount': got
+    string, want integer"; nothing created.
+- The old backend pod shows `Error` while terminating: the JVM exits 143 on SIGTERM, which
+  Kubernetes labels Error. Normal; not a crash.
 
 ---
 

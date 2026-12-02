@@ -1,0 +1,14 @@
+# Local kind cluster (scripts/kind-up.sh): images are built locally and loaded into the node
+# with `kind load docker-image`, so never pulled. The frontend is a NodePort that
+# deploy/kind/cluster.yaml maps to http://localhost:3000.
+
+backend:
+  image:
+    pullPolicy: Never
+
+frontend:
+  image:
+    pullPolicy: Never
+  service:
+    type: NodePort
+    nodePort: 30080

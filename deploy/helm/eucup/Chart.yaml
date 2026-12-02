@@ -1,0 +1,12 @@
+apiVersion: v2
+name: eucup
+description: "EU Cup football manager: Spring Boot backend, React/nginx frontend, PostgreSQL"
+type: application
+# Chart version: bump on any chart change
+version: 0.1.0
+# Default image tag for backend and frontend (overridden by kind-up.sh with dev-<git sha>)
+appVersion: "0.1.0"
+keywords:
+  - spring-boot
+  - react
+  - postgresql
