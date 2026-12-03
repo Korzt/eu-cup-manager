@@ -120,6 +120,7 @@ export default function MatchPage() {
           {status === 'connecting' && 'Starting match...'}
           {status === 'live' && `${currentMinute}'`}
           {status === 'finished' && 'Full Time'}
+          {status === 'reconnecting' && 'Reconnecting...'}
           {status === 'error' && 'Connection lost'}
         </div>
         <div className="flex items-center justify-center gap-6">

@@ -1,14 +1,16 @@
+# Settings come from the environment (SPRING_DATASOURCE_*, EUCUP_*). Local development
+# defaults live in application-dev.yml (profile `dev`: Compose and `./gradlew bootRun`).
 spring:
   application:
     name: eucup
 
+  # url, username, password: SPRING_DATASOURCE_URL, _USERNAME, _PASSWORD (no defaults here,
+  # so a missing setting fails at startup instead of falling back to a dev password)
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/eucup}
-    username: ${SPRING_DATASOURCE_USERNAME:eucup}
-    password: ${SPRING_DATASOURCE_PASSWORD:eucup_dev}
     driver-class-name: org.postgresql.Driver
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     show-sql: false
@@ -20,5 +22,36 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  lifecycle:
+    # Within Kubernetes' default 30 s termination grace period
+    timeout-per-shutdown-phase: 20s
+
 server:
   port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          # Not ready without the database
+          include: readinessState,db
+
+eucup:
+  # random.seed (EUCUP_RANDOM_SEED): fixes the sequence of tournament seeds for tests and
+  # smoke runs. Unset: random.
+  stream:
+    # Real time a live match takes to watch (90 or 120 match minutes)
+    match-duration: 60s
+    # Open SSE streams per instance; more get 503
+    max-concurrent: 200
+    threads: 2

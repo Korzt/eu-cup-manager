@@ -1,0 +1,14 @@
+# Local cluster for scripts/kind-up.sh. Single node; versions pinned in deploy/TOOLS.md.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: eucup
+nodes:
+  - role: control-plane
+    # kind 0.33.0's default node image, pinned by digest
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    extraPortMappings:
+      # Frontend NodePort (values-kind.yaml) -> http://localhost:3000
+      - containerPort: 30080
+        hostPort: 3000
+        listenAddress: "127.0.0.1"
+        protocol: TCP

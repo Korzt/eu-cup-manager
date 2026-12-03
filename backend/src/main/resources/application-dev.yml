@@ -1,0 +1,6 @@
+# Local development only: `docker compose up db` + `./gradlew bootRun`, and Compose itself.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/eucup}
+    username: ${SPRING_DATASOURCE_USERNAME:eucup}
+    password: ${SPRING_DATASOURCE_PASSWORD:eucup_dev}

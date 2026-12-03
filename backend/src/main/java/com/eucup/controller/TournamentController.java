@@ -23,7 +23,9 @@ public class TournamentController {
         String name = (String) body.getOrDefault("name", "EU Cup 2026");
         Long userClubIndex = body.containsKey("userClubIndex") ?
                 ((Number) body.get("userClubIndex")).longValue() : 0L;
-        return tournamentService.createTournament(name, userClubIndex);
+        // Optional: replay a tournament from its recorded seed
+        Long seed = body.get("seed") instanceof Number n ? n.longValue() : null;
+        return tournamentService.createTournament(name, userClubIndex, seed);
     }
 
     @GetMapping("/{id}")

@@ -7,20 +7,25 @@ import com.eucup.model.enums.PlayerStatus;
 import com.eucup.model.enums.Position;
 import com.eucup.model.enums.TournamentRound;
 import com.eucup.model.enums.TournamentStatus;
+import com.eucup.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Repository queries against PostgreSQL, on the schema Flyway builds (Hibernate validates it).
+ * Each test runs in a transaction that is rolled back.
+ */
 @DataJpaTest
-@ActiveProfiles("test")
-class RepositoryTest {
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class RepositoryTest extends PostgresIntegrationTest {
 
     @Autowired
     private TournamentRepository tournamentRepository;
@@ -39,6 +44,7 @@ class RepositoryTest {
     void setUp() {
         tournament = tournamentRepository.save(Tournament.builder()
                 .name("Test Cup")
+                .seed(1L)
                 .currentRound(TournamentRound.R32)
                 .status(TournamentStatus.IN_PROGRESS)
                 .transferWindowOpen(true)
@@ -80,6 +86,7 @@ class RepositoryTest {
         // Create a tournament with no user club
         Tournament t2 = tournamentRepository.save(Tournament.builder()
                 .name("No User Cup")
+                .seed(2L)
                 .currentRound(TournamentRound.R32)
                 .status(TournamentStatus.IN_PROGRESS)
                 .transferWindowOpen(false)
@@ -119,7 +126,7 @@ class RepositoryTest {
         ownListed.setStatus(PlayerStatus.TRANSFER_LISTED);
         playerRepository.save(ownListed);
 
-        List<Player> market = playerRepository.findTransferListed(PlayerStatus.TRANSFER_LISTED, userClub.getId());
+        List<Player> market = ownPlayers(playerRepository.findTransferListed(PlayerStatus.TRANSFER_LISTED, userClub.getId()));
         assertEquals(1, market.size());
         assertEquals("Listed", market.get(0).getLastName());
     }
@@ -129,7 +136,7 @@ class RepositoryTest {
         playerRepository.save(createPlayerWithPosition("Striker", userClub.getId(), Position.ST));
         playerRepository.save(createPlayerWithPosition("Defender", userClub.getId(), Position.CB));
 
-        List<Player> strikers = playerRepository.searchPlayers(Position.ST, null, null, null, null);
+        List<Player> strikers = ownPlayers(playerRepository.searchPlayers(Position.ST, null, null, null, null));
         assertEquals(1, strikers.size());
         assertEquals("Striker", strikers.get(0).getLastName());
     }
@@ -144,9 +151,19 @@ class RepositoryTest {
         low.setOverallRating(60);
         playerRepository.save(low);
 
-        List<Player> result = playerRepository.searchPlayers(null, 80, null, null, null);
+        List<Player> result = ownPlayers(playerRepository.searchPlayers(null, 80, null, null, null));
         assertEquals(1, result.size());
         assertEquals("High", result.get(0).getLastName());
+    }
+
+    /**
+     * Search queries span every club in the database, and the shared Postgres container also
+     * holds data committed by other integration tests: keep this test's clubs only.
+     */
+    private List<Player> ownPlayers(List<Player> players) {
+        return players.stream()
+                .filter(p -> p.getClubId().equals(userClub.getId()) || p.getClubId().equals(aiClub.getId()))
+                .toList();
     }
 
     private Player createPlayer(String lastName, Long clubId, boolean starting) {

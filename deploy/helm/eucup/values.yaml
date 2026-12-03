@@ -1,0 +1,105 @@
+# Default values for eucup. values.schema.json validates everything here: a wrong type or an
+# unknown key fails `helm install` before anything is created.
+
+nameOverride: ""
+fullnameOverride: ""
+imagePullSecrets: []
+
+backend:
+  # One replica: Flyway migrates on start, and with one replica that needs no coordination
+  # (see .specs/decisions/0001-kind-and-helm.md). Rolling updates still have no downtime:
+  # maxUnavailable 0 starts the new pod before the old one stops.
+  replicaCount: 1
+  image:
+    repository: eucup-backend
+    # Defaults to the chart's appVersion
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    port: 8080
+  # JVM sized from the container's memory limit
+  javaOpts: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+  config:
+    # Fixes the sequence of tournament seeds (tests, smoke runs). Empty: random.
+    randomSeed: ""
+    # Real time a live match takes to watch
+    matchDuration: 60s
+    # Open SSE streams per pod; more get 503
+    maxConcurrentStreams: 200
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+  # Time to leave the Service's endpoints before shutdown starts
+  preStopSleepSeconds: 5
+  # Covers the preStop sleep plus the app's 20 s graceful-shutdown phase
+  terminationGracePeriodSeconds: 30
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: eucup-frontend
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+    # Only used when type is NodePort
+    nodePort: null
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 64Mi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Bundled PostgreSQL: a small StatefulSet of the official image. Set enabled: false and fill
+# in externalDatabase to use a database run elsewhere.
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    database: eucup
+    username: eucup
+    # Empty: generated on install and kept across upgrades
+    password: ""
+    # Use an existing Secret (key "password") instead of the chart's
+    existingSecret: ""
+  persistence:
+    size: 1Gi
+    # Empty: the cluster's default StorageClass (kind: "standard")
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+externalDatabase:
+  host: ""
+  port: 5432
+  database: eucup
+  username: eucup
+  # Used when existingSecret is empty
+  password: ""
+  existingSecret: ""
+  existingSecretPasswordKey: password
+
+# `helm test`: checks the backend's readiness and the API through the frontend's nginx
+tests:
+  enabled: true

@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "eucup chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["backend", "frontend", "postgresql", "externalDatabase"],
+  "definitions": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "pullPolicy"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "description": "Empty: the chart's appVersion" },
+        "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "quantity": {
+      "description": "A Kubernetes quantity, e.g. 250m, 1, 512Mi",
+      "type": ["string", "number"],
+      "pattern": "^[0-9]+(\\.[0-9]+)?(m|k|Ki|M|Mi|G|Gi|T|Ti)?$"
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "$ref": "#/definitions/resourceList" },
+        "limits": { "$ref": "#/definitions/resourceList" }
+      }
+    },
+    "resourceList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu": { "$ref": "#/definitions/quantity" },
+        "memory": { "$ref": "#/definitions/quantity" },
+        "ephemeral-storage": { "$ref": "#/definitions/quantity" }
+      }
+    },
+    "replicas": { "type": "integer", "minimum": 0 },
+    "scheduling": {
+      "nodeSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+      "tolerations": { "type": "array", "items": { "type": "object" } },
+      "affinity": { "type": "object" }
+    }
+  },
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replicaCount", "image", "service", "config", "resources"],
+      "properties": {
+        "replicaCount": { "$ref": "#/definitions/replicas" },
+        "image": { "$ref": "#/definitions/image" },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "port": { "type": "integer", "minimum": 1, "maximum": 65535 } }
+        },
+        "javaOpts": { "type": "string" },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "randomSeed": {
+              "description": "Empty: random tournament seeds",
+              "type": ["string", "integer"],
+              "pattern": "^([0-9]+)?$",
+              "minimum": 0
+            },
+            "matchDuration": {
+              "description": "Spring Boot duration, e.g. 60s, 2m",
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m|h)$"
+            },
+            "maxConcurrentStreams": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "resources": { "$ref": "#/definitions/resources" },
+        "preStopSleepSeconds": { "type": "integer", "minimum": 0, "maximum": 60 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "nodeSelector": { "$ref": "#/definitions/scheduling/nodeSelector" },
+        "tolerations": { "$ref": "#/definitions/scheduling/tolerations" },
+        "affinity": { "$ref": "#/definitions/scheduling/affinity" }
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replicaCount", "image", "service", "resources"],
+      "properties": {
+        "replicaCount": { "$ref": "#/definitions/replicas" },
+        "image": { "$ref": "#/definitions/image" },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "port"],
+          "properties": {
+            "type": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "nodePort": {
+              "description": "NodePort only; null lets Kubernetes pick",
+              "type": ["integer", "null"],
+              "minimum": 30000,
+              "maximum": 32767
+            }
+          }
+        },
+        "resources": { "$ref": "#/definitions/resources" },
+        "nodeSelector": { "$ref": "#/definitions/scheduling/nodeSelector" },
+        "tolerations": { "$ref": "#/definitions/scheduling/tolerations" },
+        "affinity": { "$ref": "#/definitions/scheduling/affinity" }
+      }
+    },
+    "postgresql": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "tag"],
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        },
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "database": { "type": "string", "minLength": 1 },
+            "username": { "type": "string", "minLength": 1 },
+            "password": { "type": "string" },
+            "existingSecret": { "type": "string" }
+          }
+        },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "size": { "$ref": "#/definitions/quantity" },
+            "storageClass": { "type": "string" }
+          }
+        },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
+    "externalDatabase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "database": { "type": "string" },
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "existingSecret": { "type": "string" },
+        "existingSecretPasswordKey": { "type": "string", "minLength": 1 }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "enabled": { "type": "boolean" } }
+    }
+  },
+  "if": {
+    "properties": { "postgresql": { "properties": { "enabled": { "const": false } } } }
+  },
+  "then": {
+    "properties": {
+      "externalDatabase": {
+        "required": ["host"],
+        "properties": { "host": { "minLength": 1 } }
+      }
+    }
+  }
+}

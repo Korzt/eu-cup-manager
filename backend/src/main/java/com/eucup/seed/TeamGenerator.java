@@ -3,20 +3,31 @@ package com.eucup.seed;
 import com.eucup.model.Club;
 import com.eucup.model.Player;
 import com.eucup.model.enums.Position;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
+import java.util.random.RandomGenerator;
 
-@Component
-@RequiredArgsConstructor
 public class TeamGenerator {
 
+    public static final int TIER_ELITE = 0;     // 5★
+    public static final int TIER_STRONG = 1;    // 4★
+    public static final int TIER_MID = 2;       // 3★
+    public static final int TIER_UNDERDOG = 3;  // 1–2★
+
     private final PlayerGenerator playerGenerator;
-    private final Random random = new Random();
+    private final RandomGenerator random;
+
+    public TeamGenerator(PlayerGenerator playerGenerator, RandomGenerator random) {
+        this.playerGenerator = playerGenerator;
+        this.random = random;
+    }
+
+    /** Players and teams drawn from one generator: one seed reproduces the whole set. */
+    public TeamGenerator(RandomGenerator random) {
+        this(new PlayerGenerator(random), random);
+    }
 
     // 32 fictional European club names
     private static final List<String[]> TEAM_DATA = List.of(
@@ -129,7 +140,8 @@ public class TeamGenerator {
                 .build();
     }
 
-    private List<Player> generateSquad(int tier) {
+    /** A 25-player squad for a tier ({@link #TIER_ELITE} … {@link #TIER_UNDERDOG}). */
+    public List<Player> generateSquad(int tier) {
         int tierOverall = switch (tier) {
             case 0 -> 82 + random.nextInt(7);  // 82-88
             case 1 -> 75 + random.nextInt(7);  // 75-81

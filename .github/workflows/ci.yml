@@ -1,0 +1,71 @@
+name: CI
+
+# Generic build and test: the shared jvm-node.yml (korzt/github-actions).
+# App-specific checks here: calibration, Helm chart, and a deploy to kind that runs
+# the same scripts as a laptop (scripts/kind-up.sh, smoke.sh, rollout-check.sh).
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    uses: korzt/github-actions/.github/workflows/jvm-node.yml@v1
+    with:
+      # Same level as the backend's own Gradle gate (jacocoTestCoverageVerification)
+      coverage-threshold: 72
+      publish-images: true
+    permissions:
+      contents: read
+      packages: write
+
+  # Seeded, so deterministic: fails only when the engine's behaviour changes
+  # or docs/calibration.* are stale.
+  calibration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            backend/*.gradle*
+            backend/gradle/wrapper/gradle-wrapper.properties
+      - run: ./gradlew --no-daemon calibrationTest
+
+  chart-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo scripts/install-tools.sh
+      - run: scripts/chart-check.sh
+
+  deploy-kind:
+    needs: [build-test, chart-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo scripts/install-tools.sh
+      # Default 60 s match: the rollout check needs a match that outlasts a rollout
+      - name: Deploy (kind-up.sh)
+        run: scripts/kind-up.sh
+      - name: Smoke test
+        run: scripts/smoke.sh http://localhost:3000
+      - name: Rolling update with a stream open
+        run: scripts/rollout-check.sh http://localhost:3000
+      - name: Upload debug dump
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kind-debug
+          path: build/kind-debug/
+          if-no-files-found: ignore

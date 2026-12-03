@@ -1,0 +1,46 @@
+{{- if .Values.tests.enabled }}
+# helm test: the backend is ready (database included) through its Service, and the API
+# answers through the frontend's nginx (proxying and the BACKEND_URL template). Uses the
+# frontend image (it has wget), so the test needs no extra image.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "eucup.fullname" . }}-test
+  labels:
+    {{- include "eucup.labels" (dict "ctx" $ "component" "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test
+      image: {{ include "eucup.image" (dict "ctx" $ "image" .Values.frontend.image) }}
+      imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+      command:
+        - sh
+        - -ec
+        - |
+          echo "backend readiness:"
+          wget -qO- "http://{{ include "eucup.backend.fullname" . }}:{{ .Values.backend.service.port }}/actuator/health/readiness"
+          echo
+          echo "API through the frontend:"
+          wget -qO- "http://{{ include "eucup.frontend.fullname" . }}:{{ .Values.frontend.service.port }}/api/health"
+          echo
+      securityContext:
+        {{- include "eucup.containerSecurityContext" . | nindent 8 }}
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+{{- end }}

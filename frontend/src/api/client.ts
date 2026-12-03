@@ -58,6 +58,8 @@ export const api = {
   // Matches
   getMatch: (id: number) => request(`/matches/${id}`),
   getMatchEvents: (id: number) => request(`/matches/${id}/events`),
+  // Plays the match once; idempotent. Watch it with GET /matches/{id}/live (EventSource).
+  kickoff: (id: number) => request(`/matches/${id}/kickoff`, { method: 'POST' }),
   getMatchesByRound: (tournamentId: number, round: string) =>
     request(`/matches?tournamentId=${tournamentId}&round=${round}`),
   simulateRemaining: (tournamentId: number, round: string, userClubId: number) =>

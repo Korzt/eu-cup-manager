@@ -4,11 +4,14 @@ backend/.gradle/
 backend/bin/
 *.class
 *.jar
+!backend/gradle/wrapper/gradle-wrapper.jar
 *.war
 
 # Node
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
 
 # IDE
 .idea/
@@ -25,8 +28,10 @@ pgdata/
 
 # Env
 .env
-.env.local
+.env.*
 
-# Legacy (to be removed)
-# src/
-# *.json (legacy data files)
+# Script output (kind debug dumps)
+/build/
+
+# Scratch clones of other repos (e.g. tmp/github-actions)
+/tmp/

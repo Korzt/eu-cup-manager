@@ -39,6 +39,7 @@ export interface Tournament {
   status: 'IN_PROGRESS' | 'COMPLETED';
   winnerId: number | null;
   transferWindowOpen: boolean;
+  seed: number;
 }
 
 export interface Match {
